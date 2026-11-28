@@ -2,15 +2,18 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Course } from '../types'
 import { announceCoursesChanged, announceTimetableChanged } from '@/lib/course/events'
 import { check, must } from './util'
+import { cleanCode, withCode } from './courseCode'
 
-const COLS = 'id,name,color'
+export { cleanCode, withCode }
 
 export async function listCourses(sb: SupabaseClient): Promise<Course[]> {
-  return must(await sb.from('courses').select(COLS).order('created_at'))
+  return (await withCode<Course[] | null>(cols => sb.from('courses').select(cols).order('created_at'))) ?? []
 }
 
-export async function createCourse(sb: SupabaseClient, input: { name: string; color: string }): Promise<Course> {
-  const course = must(await sb.from('courses').insert(input).select(COLS).single()) as Course
+export async function createCourse(sb: SupabaseClient, input: { name: string; color: string; code?: string | null }): Promise<Course> {
+  const code = cleanCode(input.code)
+  const row = { name: input.name, color: input.color, ...(code ? { code } : {}) } // no code column is touched when there is none
+  const course = await withCode<Course>(cols => sb.from('courses').insert(row).select(cols).single())
   announceCoursesChanged()
   return course
 }

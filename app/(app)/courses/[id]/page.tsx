@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { AlertTriangle, Circle, CircleCheck, CircleDot, FolderOpen, Layers, MessagesSquare, Upload } from 'lucide-react'
+import { AlertTriangle, Circle, CircleCheck, CircleDot, FolderOpen, Layers, MessagesSquare, Pencil, Upload } from 'lucide-react'
+import { CourseFormDialog } from '@/components/course/CourseFormDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { BackLink } from '@/components/ui/BackLink'
 import { PAGE_TITLE } from '@/components/ui/PageHeader'
@@ -40,6 +41,7 @@ export default function CoursePageRoute() {
   const [data, setData] = useState<CoursePage | null | undefined>(undefined) // undefined: loading, null: no such course
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
 
   const inFlight = useRef(false) // set at once, before the next render, so a quick double tap loads once
   // A retry: if it fails the page that is already showing stays, with a message
@@ -91,14 +93,17 @@ export default function CoursePageRoute() {
   return (
     <div className="space-y-4">
       <BackLink href="/courses">Courses</BackLink>
+      {editing && <CourseFormDialog key={course.id} open course={course} onClose={() => setEditing(false)} onSaved={c => setData(d => (d ? { ...d, course: c } : d))} />}
       {phone ? (
         // a phone: a small title with the actions as plain icons; no card and no course colour edge
         <header className="flex items-center justify-between gap-2 px-1">
           <div className="min-w-0">
+            {course.code && <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{course.code}</p>}
             <h1 className="truncate font-display text-[1.35rem] font-bold leading-tight tracking-tight">{course.name}</h1>
             <p className="text-[13px] text-muted">{items ? summaryLine(items) : ''}</p>
           </div>
           <div className="flex shrink-0 items-center">
+            <button type="button" aria-label="Edit course" title="Edit course" className={ICON_BTN} onClick={() => setEditing(true)}><Pencil size={18} aria-hidden /></button>
             <NewNoteButton courseId={course.id} iconOnly />
             <Link href={`/flashcards?new=1&course=${course.id}`} aria-label="New deck" title="New deck" className={ICON_BTN}><Layers size={19} aria-hidden /></Link>
             <button type="button" aria-label="Upload" title="Upload" className={ICON_BTN} onClick={requestUpload}><Upload size={19} aria-hidden /></button>
@@ -108,10 +113,12 @@ export default function CoursePageRoute() {
       ) : (
       <header className="card flex flex-wrap items-center justify-between gap-3 border-l-8" style={{ borderLeftColor: course.color }}>
         <div className="min-w-0">
+          {course.code && <p className="text-sm font-semibold uppercase tracking-wide text-muted">{course.code}</p>}
           <h1 className={`${PAGE_TITLE} truncate`}>{course.name}</h1>
           <p className="text-sm text-muted">{items ? summaryLine(items) : ''}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden />Edit</button>
           <NewNoteButton courseId={course.id} className="btn" />
           <Link href={`/flashcards?new=1&course=${course.id}`} className="btn"><Layers size={14} aria-hidden />New deck</Link>
           <button type="button" className="btn" onClick={requestUpload}><Upload size={14} aria-hidden />Upload</button>

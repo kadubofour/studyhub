@@ -22,12 +22,15 @@ const startRevision = vi.fn(async (..._a: unknown[]) => '/tutor/rev1?ask=Quiz')
 vi.mock('@/components/library/MaterialBrowser', () => ({ MaterialBrowser: (p: { course: string; embedded?: boolean }) => <div data-testid="browser" data-course={p.course} data-embedded={String(!!p.embedded)} /> }))
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'bio' }), useRouter: () => ({ push }) }))
 vi.mock('@/lib/supabase/client', () => ({ supabase: () => ({}) }))
+const updateCourse = vi.fn(async (..._a: unknown[]) => {})
+vi.mock('@/lib/data/courses', async orig => ({ ...(await orig<object>()), updateCourse: (...a: unknown[]) => updateCourse(...a) }))
 vi.mock('@/lib/data/coursePage', () => ({ loadCoursePage: async () => { loadCalls++; if (loadError) throw new Error('offline'); return page } }))
 vi.mock('@/lib/data/tutor', () => ({ createChat: (...a: unknown[]) => createChat(...a) }))
 vi.mock('@/lib/tutor/revise', () => ({ startRevision: (...a: unknown[]) => startRevision(...a) }))
 vi.mock('@/lib/scan/events', () => ({ requestUpload: () => requestUpload() }))
 vi.mock('@/components/providers/ProfileProvider', () => ({ useProfile: () => ({ profile: { timezone: 'UTC' } }) }))
 import CoursePage from '@/app/(app)/courses/[id]/page'
+import * as React from 'react'
 import { ToastProvider } from '@/components/providers/ToastProvider'
 
 const open = async () => { await act(async () => { render(<ToastProvider><CoursePage /></ToastProvider>) }) }
@@ -136,5 +139,32 @@ describe('Course page', () => {
     await open()
     expect(screen.getByRole('alert').textContent).toMatch(/Could not load/)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  describe('editing the course', () => {
+    beforeEach(() => {
+      updateCourse.mockClear()
+      HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+      HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+    })
+    it('shows the course code above its name when it has one, and nothing when it has none', async () => {
+      page = { ...FULL(), course: { ...course, code: 'BIO 101' } as typeof course }
+      await open()
+      expect(screen.getByText('BIO 101')).toBeTruthy()
+      cleanup()
+      page = FULL()
+      await open()
+      expect(screen.queryByText('BIO 101')).toBeNull()
+    })
+    it('has an Edit button that changes the name and adds a code, and the page shows them at once', async () => {
+      await open()
+      await click(screen.getByRole('button', { name: 'Edit' }))
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cell Biology' } })
+      fireEvent.change(screen.getByLabelText(/Course code/), { target: { value: 'BIO 101' } })
+      await click(screen.getByRole('button', { name: 'Save' }))
+      expect(updateCourse).toHaveBeenCalledWith(expect.anything(), 'bio', { name: 'Cell Biology', color: '#1D9E75', code: 'BIO 101' })
+      expect(screen.getByRole('heading', { name: 'Cell Biology' })).toBeTruthy()
+      expect(screen.getByText('BIO 101')).toBeTruthy()
+    })
   })
 })
