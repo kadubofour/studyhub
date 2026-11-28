@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
+import { CourseFormDialog } from '@/components/course/CourseFormDialog'
 import { COURSE_COLORS } from '@/lib/colors'
-import { createCourse, deleteCourse, updateCourse } from '@/lib/data/courses'
+import { deleteCourse } from '@/lib/data/courses'
 import { supabase } from '@/lib/supabase/client'
 import { useToast } from '@/components/providers/ToastProvider'
 import type { Course } from '@/lib/types'
@@ -19,26 +20,9 @@ export function CourseBar({ courses, selected, onSelect, onChange, unsorted }: {
   const toast = useToast()
   const [editing, setEditing] = useState<Course | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Course | null>(null)
-  const [name, setName] = useState('')
-  const [color, setColor] = useState(COURSE_COLORS[0])
 
-  function openNew() { setName(''); setColor(COURSE_COLORS[courses.length % COURSE_COLORS.length]); setEditing('new') }
-  function openEdit(c: Course) { setName(c.name); setColor(c.color); setEditing(c) }
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    if (!name.trim()) return
-    try {
-      if (editing === 'new') {
-        const c = await createCourse(supabase(), { name: name.trim(), color })
-        onChange([...courses, c])
-      } else if (editing) {
-        await updateCourse(supabase(), editing.id, { name: name.trim(), color })
-        onChange(courses.map(c => (c.id === editing.id ? { ...c, name: name.trim(), color } : c)))
-      }
-      setEditing(null)
-    } catch { toast('Couldn\'t save.') }
-  }
+  const openNew = () => setEditing('new')
+  const openEdit = (c: Course) => setEditing(c)
 
   async function remove(deleteContents: boolean) {
     if (!deleting) return
@@ -62,32 +46,17 @@ export function CourseBar({ courses, selected, onSelect, onChange, unsorted }: {
         <button key={c.id} className={chip(selected === c.id && !none)} aria-pressed={selected === c.id && !none} style={tint(c.color, selected === c.id && !none)} onClick={() => onSelect(c.id)}
           onDoubleClick={() => openEdit(c)} onContextMenu={e => { e.preventDefault(); openEdit(c) }}
           title="Double-click to edit">
-          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: c.color }} />{c.name}
+          <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: c.color }} />{c.code && <span className="text-muted">{c.code}</span>}{c.name}
         </button>
       ))}
       <button className="btn-ghost" onClick={openNew}><Plus size={14} aria-hidden />Course</button>
       {selected && !none && <button className="btn-ghost" onClick={() => openEdit(courses.find(c => c.id === selected)!)}>Edit</button>}
 
-      <Dialog open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'New course' : 'Edit course'}>
-        <form onSubmit={save} className="space-y-3">
-          <label className="field"><span>Name</span><input autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="Biology" /></label>
-          <div className="flex gap-2" role="radiogroup" aria-label="Color">
-            {COURSE_COLORS.map(c => (
-              <button type="button" key={c} role="radio" aria-checked={color === c} aria-label={c} onClick={() => setColor(c)}
-                className={`size-6 rounded-full ${color === c ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}`} style={{ background: c }} />
-            ))}
-          </div>
-          <div className="flex justify-between gap-2 pt-2">
-            {editing && editing !== 'new'
-              ? <button type="button" className="btn text-danger" onClick={() => setDeleting(editing)}>Delete</button>
-              : <span />}
-            <div className="flex gap-2">
-              <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
-              <button className="btn-primary">Save</button>
-            </div>
-          </div>
-        </form>
-      </Dialog>
+      {editing !== null && (
+        <CourseFormDialog key={editing === 'new' ? 'new' : editing.id} open course={editing === 'new' ? null : editing} newColor={COURSE_COLORS[courses.length % COURSE_COLORS.length]}
+          onClose={() => setEditing(null)} onDelete={editing === 'new' ? undefined : () => setDeleting(editing)}
+          onSaved={c => onChange(editing === 'new' ? [...courses, c] : courses.map(x => (x.id === c.id ? c : x)))} />
+      )}
 
       <Dialog open={deleting !== null} onClose={() => setDeleting(null)} title={`Delete ${deleting?.name ?? 'course'}?`}>
         <p className="mb-4 text-sm text-muted">Its classes will be removed. What should happen to its tasks, decks and notes?</p>

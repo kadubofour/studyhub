@@ -19,3 +19,19 @@ describe('the course a message names', () => {
     expect(courseNamed('', courses)).toBeNull()
   })
 })
+
+describe('a course named by its code', () => {
+  const coded = [{ id: 'm', name: 'Sets and Logic', code: 'MATH 121' }, { id: 'b', name: 'Biology', code: 'BIO 101' }, { id: 'n', name: 'Chemistry', code: null }]
+  it('finds it by its code, in any case', () => {
+    expect(courseNamed('teach me math-121', coded)?.id).toBe('m')
+    expect(courseNamed('the bio 101 slides', coded)?.id).toBe('b')
+  })
+  it('still finds it by its name, and takes the longer of a name and a code both said', () => {
+    expect(courseNamed('start Sets and Logic', coded)?.id).toBe('m')
+    expect(courseNamed('BIO 101 Biology', coded)?.id).toBe('b')
+  })
+  it('does not match a code that is too short, or a course with none', () => {
+    expect(courseNamed('what is it', [{ id: 'x', name: 'Intro', code: 'IT' }])).toBeNull()
+    expect(courseNamed('start chemistry', coded)?.id).toBe('n')
+  })
+})

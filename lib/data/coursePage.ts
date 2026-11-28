@@ -5,6 +5,7 @@ import type { Course } from '@/lib/types'
 import { loadLibrary } from './library'
 import { listTopicStats } from './topics'
 import { must } from './util'
+import { withCode } from './courseCode'
 
 export type CourseExam = { id: string; title: string; due_at: string }
 // A part that could not be read is null, so the page can say so without losing the rest
@@ -16,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function loadCoursePage(sb: SupabaseClient, courseId: string, now: Date): Promise<CoursePage | null> {
   if (!UUID.test(courseId)) return null
   const [course, items, topics, exam] = await Promise.all([
-    sb.from('courses').select('id,name,color').eq('id', courseId).maybeSingle().then(r => must(r) as Course | null),
+    withCode<Course | null>(cols => sb.from('courses').select(cols).eq('id', courseId).maybeSingle()),
     loadLibrary(sb, now).then(l => l.filter(i => i.course_id === courseId)).catch(() => null),
     listTopicStats(sb, courseId).catch(() => null),
     // The next unfinished exam that is still ahead

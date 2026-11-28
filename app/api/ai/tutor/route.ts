@@ -8,6 +8,7 @@ import { keepAlive, startRun } from '@/lib/ai/tutorRuns'
 import { LESSON_STATE_MAX, buildContext, buildInput, tutorInstructions, type Material } from '@/lib/ai/tutorContext'
 import { LESSON_STATE_TOOL, lessonStateTool, parseLessonState, parseToolCall, toolDefinitions, type Proposal } from '@/lib/ai/tutorTools'
 import { courseNamed } from '@/lib/ai/courseNamed'
+import { withCode } from '@/lib/data/courseCode'
 import { courseOutline } from '@/lib/ai/courseOutline'
 import { courseMaterial } from '@/lib/ai/tutorCourse'
 import { transcriptText } from '@/lib/ai/lectureNote'
@@ -79,8 +80,8 @@ export async function POST(request: Request) {
     if (l) { attached = { kind: 'lecture', id: l.id, title: l.title, text: transcriptText(l.transcript as TranscriptLine[]) }; courseId ??= (l.course_id as string | null) ?? null }
   }
   // The student's courses, read first: a message that names one ("teach me MATH 121") is about it, whichever course the chat was opened in
-  const { data: courseRows } = await sb.from('courses').select('id,name')
-  const allCourses = (courseRows ?? []) as { id: string; name: string }[]
+  const courseRows = await withCode<{ id: string; name: string; code?: string | null }[] | null>(cols => sb.from('courses').select(cols.replace(',color', ''))).catch(() => null)
+  const allCourses = courseRows ?? []
   const asked = courseNamed(message, allCourses)
   courseId = asked?.id ?? courseId
   const aboutCourse = allCourses.find(c => c.id === courseId) ?? null

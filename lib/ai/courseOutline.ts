@@ -33,7 +33,7 @@ function topicLines(stats: unknown, links: unknown, notes: { id: string; title: 
   })]
 }
 
-export async function courseOutline(sb: SupabaseClient, course: { id: string; name: string }): Promise<string> {
+export async function courseOutline(sb: SupabaseClient, course: { id: string; name: string; code?: string | null }): Promise<string> {
   try {
     const [notes, lectures, files, stats, links] = await Promise.all([
       sb.from('notes').select('id,title,content_md,updated_at').eq('course_id', course.id).order('updated_at', { ascending: false }).limit(OUTLINE_LIMITS.names),
@@ -48,7 +48,7 @@ export async function courseOutline(sb: SupabaseClient, course: { id: string; na
     const f = (files.data ?? []) as { id: string; name: string }[]
     if (!n.length && !l.length && !f.length) return ''
     const names = (kind: string, rows: { id: string; title?: string; name?: string }[]) => rows.map(r => `- ${kind} ${r.id}: ${clean(r.title ?? r.name ?? '').slice(0, 120)}`)
-    const lines = [`Course: ${clean(course.name).slice(0, 120)}`, ...names('note', n), ...names('lecture', l), ...names('file', f), ...topicLines(stats.data, links.data, n, l)]
+    const lines = [`Course: ${course.code ? `${clean(course.code).slice(0, 20)} ` : ''}${clean(course.name).slice(0, 120)}`, ...names('note', n), ...names('lecture', l), ...names('file', f), ...topicLines(stats.data, links.data, n, l)]
     let used = lines.join('\n').length
     const opened: string[] = []
     for (const note of n.slice(0, OUTLINE_LIMITS.opened)) {

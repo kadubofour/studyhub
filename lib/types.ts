@@ -36,7 +36,8 @@ export interface Profile {
   /** Whether the student's numbers are shown on friends' and groups' boards */
   show_on_boards: boolean
 }
-export interface Course { id: string; name: string; color: string }
+// code: the course's code beside its name (MATH 121), when it has one
+export interface Course { id: string; name: string; color: string; code?: string | null }
 export interface Task {
   id: string; course_id: string | null; title: string; type: TaskType
   due_at: string | null; priority: Priority; done_at: string | null; created_at: string

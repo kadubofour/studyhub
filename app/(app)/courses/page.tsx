@@ -14,6 +14,7 @@ import { useCoursesChanged } from '@/lib/course/events'
 import { listCourses } from '@/lib/data/courses'
 import { loadLibrary } from '@/lib/data/library'
 import { summaryLine } from '@/lib/course/summary'
+import { courseTitle } from '@/lib/course/label'
 import { NO_COURSE_LABEL, type LibraryItem } from '@/lib/library/items'
 import { MaterialBrowser } from '@/components/library/MaterialBrowser'
 import type { Course } from '@/lib/types'
@@ -72,14 +73,14 @@ export default function CoursesPage() {
       <Tabs current="courses" />
       {phone ? (
         <PhoneGroup name="Your courses">
-          {courses.map(c => <PhoneRow key={c.id} href={`/courses/${c.id}`} mark={<CourseMark color={c.color} />} title={c.name} line={summaryLine(mine(c.id)) || 'Nothing here yet'} />)}
+          {courses.map(c => <PhoneRow key={c.id} href={`/courses/${c.id}`} mark={<CourseMark color={c.color} />} title={courseTitle(c)} line={summaryLine(mine(c.id)) || 'Nothing here yet'} />)}
           {loose.length > 0 && <PhoneRow href="/courses/none" mark={<CourseMark color="var(--muted)" />} title={NO_COURSE_LABEL} line={summaryLine(loose)} />}
         </PhoneGroup>
       ) : (
       <ul aria-label="Your courses" className="grid gap-3 sm:grid-cols-2">
         {courses.map(c => (
           <li key={c.id}>
-            <SplitCard color={c.color} icon={BookOpen} href={`/courses/${c.id}`} title={c.name} value={mine(c.id).length} sub={summaryLine(mine(c.id))} />
+            <SplitCard color={c.color} icon={BookOpen} href={`/courses/${c.id}`} title={courseTitle(c)} value={mine(c.id).length} sub={summaryLine(mine(c.id))} />
           </li>
         ))}
         {/* material in no course is never lost: it has a card of its own, shown whenever there is any */}
