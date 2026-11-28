@@ -175,7 +175,7 @@ describe('UploadDialog', () => {
 
   it('takes a file dropped on it, like one that was chosen', async () => {
     render(<ProfileProvider initial={profile}><ToastProvider><ConfirmProvider><Harness /></ConfirmProvider></ToastProvider></ProfileProvider>)
-    const zone = screen.getByRole('group', { name: 'Drop a file here' })
+    const zone = screen.getByRole('group', { name: 'Drop a file or folder here' })
     fireEvent.dragEnter(zone, { dataTransfer: { types: ['Files'] } })
     expect(zone.getAttribute('data-dragging')).toBe('true')
     await act(async () => { fireEvent.drop(zone, { dataTransfer: { types: ['Files'], files: [file('board.jpg')] } }) }); await note()
@@ -232,5 +232,70 @@ describe('UploadDialog', () => {
     render(<ProfileProvider initial={profile}><ToastProvider><ConfirmProvider><Harness /></ConfirmProvider></ToastProvider></ProfileProvider>)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Photos of notes or slides/ })) })
     expect(onScan).toHaveBeenCalledWith([])
+  })
+
+  describe('several files, or a whole folder', () => {
+    const open = () => render(<ProfileProvider initial={profile}><ToastProvider><ConfirmProvider><Harness /></ConfirmProvider></ToastProvider></ProfileProvider>)
+    const inFolder = (name: string, path: string) => { const f = file(name); Object.defineProperty(f, 'webkitRelativePath', { value: path }); return f }
+    const chooseFolder = async (files: File[]) => { await act(async () => { fireEvent.change(screen.getByLabelText('Folder to upload'), { target: { files } }) }) }
+
+    it('keeps every file of a chosen folder as it is, and says how many', async () => {
+      open()
+      await chooseFolder([inFolder('a.pdf', 'Biology/a.pdf'), inFolder('b.docx', 'Biology/Week 3/b.docx'), inFolder('c.png', 'Biology/c.png')])
+      expect(screen.getByText('Biology')).toBeTruthy()
+      expect(screen.getByRole('list', { name: 'Files to keep' }).textContent).toContain('Biology/Week 3/b.docx')
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Keep 3 files' })) })
+      expect(keepMaterial).toHaveBeenCalledTimes(3)
+      expect(keepMaterial.mock.calls.map(c => (c[2] as File).name).sort()).toEqual(['a.pdf', 'b.docx', 'c.png'])
+      expect(keepMaterial.mock.calls[0][4]).toEqual({ course_id: null, note_id: null, notebook_id: null }) // no note is made from each
+      expect(screen.queryByRole('dialog')).toBeNull() // done, and closed
+    })
+    it('leaves out what cannot be kept, and shows what and why', async () => {
+      open()
+      await chooseFolder([inFolder('a.pdf', 'D/a.pdf'), inFolder('.DS_Store', 'D/.DS_Store'), inFolder('talk.mp3', 'D/talk.mp3'), inFolder('data.xlsx', 'D/data.xlsx')])
+      expect(screen.getByRole('button', { name: 'Keep 1 file' })).toBeTruthy()
+      const left = screen.getByText('2 files left out')
+      fireEvent.click(left)
+      expect(screen.getByText(/D\/talk\.mp3/)).toBeTruthy()
+      expect(screen.getByText(/recordings go through Lectures/)).toBeTruthy()
+      expect(screen.queryByText(/DS_Store/)).toBeNull() // leftovers are not worth a mention
+    })
+    it('says so when nothing in the folder can be kept', async () => {
+      open()
+      await chooseFolder([inFolder('data.xlsx', 'D/data.xlsx')])
+      expect(screen.getByRole('alert').textContent).toMatch(/None of those files can be kept/)
+      expect(screen.getByRole('button', { name: 'Choose a folder' })).toBeTruthy()
+    })
+    it('keeps the rest when one fails, and offers to try only that one again', async () => {
+      open()
+      keepMaterial.mockImplementationOnce(async () => { throw new Error('offline') })
+      await chooseFolder([inFolder('a.pdf', 'D/a.pdf'), inFolder('b.pdf', 'D/b.pdf')])
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Keep 2 files' })) })
+      expect(keepMaterial).toHaveBeenCalledTimes(2)
+      expect(screen.getByRole('alert').textContent).toMatch(/1 file couldn't be kept/)
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try those again' })) })
+      expect(keepMaterial).toHaveBeenCalledTimes(3)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    it('takes several files chosen at once the same way, as a batch', async () => {
+      open()
+      await act(async () => { fireEvent.change(screen.getByLabelText('File to upload'), { target: { files: [file('a.pdf'), file('b.pdf')] } }) })
+      expect(screen.getByRole('button', { name: 'Keep 2 files' })).toBeTruthy()
+    })
+    it('a single file still asks what to do with it', async () => {
+      open()
+      await act(async () => { fireEvent.change(screen.getByLabelText('File to upload'), { target: { files: [file('a.pdf')] } }) })
+      expect(screen.getByRole('button', { name: /^Make a note/ })).toBeTruthy()
+    })
+    it('takes a dropped folder, opened all the way down', async () => {
+      open()
+      const leaf = { isFile: true, isDirectory: false, name: 'slides.pdf', file: (ok: (f: File) => void) => ok(file('slides.pdf')) }
+      let sent = false
+      const folder = { isFile: false, isDirectory: true, name: 'Bio', createReader: () => ({ readEntries: (ok: (e: unknown[]) => void) => { ok(sent ? [] : [leaf]); sent = true } }) }
+      const zone = screen.getByRole('group', { name: 'Drop a file or folder here' })
+      await act(async () => { fireEvent.drop(zone, { dataTransfer: { types: ['Files'], files: [], items: [{ kind: 'file', webkitGetAsEntry: () => folder }] } }) })
+      expect(screen.getByText('Bio')).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Keep 1 file' })).toBeTruthy()
+    })
   })
 })
